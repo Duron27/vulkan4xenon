@@ -276,10 +276,14 @@ static void apply_viewport(const Pipeline *pipeline, Replay *replay)
 		xsdk_gpu_set_viewport(v->x - 0.5f, v->y + v->height - 0.5f, v->width, -v->height, v->minDepth, v->maxDepth);
 	if (!changed(replay, &replay->applied.scissor, s, sizeof *s) && !viewport_changed)
 		return;
+	// A viewport flipped by a negative height (VK_KHR_maintenance1, as bgfx and other Vulkan 1.1 code set it) has its
+	// top edge at y + height: the rows it covers are the same either way up.
+	const float row0 = v->height < 0.0f ? v->y + v->height : v->y;
+	const float rows = v->height < 0.0f ? -v->height : v->height;
 	const int32_t left = larger(s->offset.x, first_pixel(v->x));
-	const int32_t top = larger(s->offset.y, first_pixel(v->y));
+	const int32_t top = larger(s->offset.y, first_pixel(row0));
 	const int32_t right = smaller(s->offset.x + (int32_t)s->extent.width, first_pixel(v->x + v->width));
-	const int32_t bottom = smaller(s->offset.y + (int32_t)s->extent.height, first_pixel(v->y + v->height));
+	const int32_t bottom = smaller(s->offset.y + (int32_t)s->extent.height, first_pixel(row0 + rows));
 	xsdk_gpu_set_scissor((uint32_t)left, (uint32_t)top, right > left ? (uint32_t)(right - left) : 0,
 		bottom > top ? (uint32_t)(bottom - top) : 0);
 }
