@@ -273,6 +273,8 @@ typedef struct Image {
 	bool is_texture;
 	// Render passes may resolve into it.
 	bool is_attachment;
+	// A swapchain image: its texture is the front buffer, which a blit may read (command_buffer.c, drawn_blit).
+	bool is_front_buffer;
 	// A depth attachment lives in eDRAM, its memory never used unless it's made to be sampled: then a render pass that
 	// stores it and leaves it to be read resolves it into its texture, D24S8. A multisampled one has that texture too,
 	// unsampled, for a pass past eDRAM to store its depth in bands.

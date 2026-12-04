@@ -29,7 +29,8 @@ static VkResult check_create_info(const VkSwapchainCreateInfoKHR *info)
 		return VK_ERROR_NATIVE_WINDOW_IN_USE_KHR;
 	if (info->imageFormat != VK_FORMAT_B8G8R8A8_UNORM || info->imageColorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR ||
 		info->imageExtent.width != V4X_DISPLAY_WIDTH || info->imageExtent.height != V4X_DISPLAY_HEIGHT ||
-		info->imageArrayLayers != 1 || info->imageUsage != VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT ||
+		info->imageArrayLayers != 1 ||
+		(info->imageUsage & ~(VkImageUsageFlags)VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT ||
 		info->preTransform != VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR ||
 		info->compositeAlpha != VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR || info->presentMode != VK_PRESENT_MODE_FIFO_KHR)
 		return v4x_host_unsupported("swapchains other than the surface's format, size and FIFO mode");
@@ -37,7 +38,7 @@ static VkResult check_create_info(const VkSwapchainCreateInfoKHR *info)
 }
 
 // A front buffer holds what a resolve into a tiled B8G8R8A8 texture of its size writes (xsdk:src/gpu_resolve.c), so
-// it's sampled as one when a render pass loads it.
+// it's sampled as one when a render pass loads it, or when a blit reads it (VK_IMAGE_USAGE_TRANSFER_SRC_BIT).
 static void describe_image(Image *image, uint32_t address, uint32_t width, uint32_t height)
 {
 	*image = (Image){ .address = address,
@@ -45,7 +46,8 @@ static void describe_image(Image *image, uint32_t address, uint32_t width, uint3
 		.height = height,
 		.format = VK_FORMAT_B8G8R8A8_UNORM,
 		.samples = 1,
-		.is_attachment = true };
+		.is_attachment = true,
+		.is_front_buffer = true };
 	const NTSTATUS status = xsdk_texture_init(&image->texture, XSDK_FORMAT_B8G8R8A8, width, height, 1, true);
 	assert(NT_SUCCESS(status) && image->texture.size_bytes == xsdk_gpu_resolve_bytes(width, height));
 	(void)status;

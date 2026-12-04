@@ -700,8 +700,12 @@ static bool drawn_blit(Image *source, Image *destination, const VkImageBlit *reg
 	const VkOffset3D *const to = region->dstOffsets;
 	const VkRect2D rect = { { lesser(to[0].x, to[1].x), lesser(to[0].y, to[1].y) },
 		{ (uint32_t)abs(to[1].x - to[0].x), (uint32_t)abs(to[1].y - to[0].y) } };
+	// A front buffer is read as the tiled texture it is (swapchain.c), never drawn into here.
+	const bool front_buffer =
+		source->is_front_buffer && !region->srcSubresource.mipLevel && !region->srcSubresource.baseArrayLayer;
 	if (source == destination || source->format != destination->format || !v4x_blit_format(source->format) ||
-		!drawn_level(source, &region->srcSubresource) || !drawn_level(destination, &region->dstSubresource))
+		!(front_buffer || drawn_level(source, &region->srcSubresource)) ||
+		!drawn_level(destination, &region->dstSubresource))
 		return false;
 	// A rectangle off the 8-pixel grid is drawn inside the grid around it (queue.c, draw_blit).
 	if (v4x_target_format(destination->format) != XSDK_TARGET_8_8_8_8 || rect.offset.x < 0 || rect.offset.y < 0 ||
