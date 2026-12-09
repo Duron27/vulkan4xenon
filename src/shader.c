@@ -370,7 +370,18 @@ static V4xShader *compile(VkDevice device, const uint32_t *code, uint32_t size_b
 	options.instanced = instanced;
 	XsdkXscShader compiled;
 	const uint64_t start = now_us();
-	const XsdkXscStatus status = xsdk_xsc_compile(code, size_bytes / sizeof(uint32_t), &options, &compiled);
+	XsdkXscStatus status = xsdk_xsc_compile(code, size_bytes / sizeof(uint32_t), &options, &compiled);
+	if (status == XSDK_XSC_REGISTERS) {
+		// The optimiser's register packing can need far more registers than the plain allocation does on long
+		// straight-line shaders (xboxrecomp's per-program NV2A vertex shaders: 30 instructions, 395 against 64
+		// packed, under 64 plain). Plain then, at the cost of the optimiser's rewrites.
+		xsdk_xsc_free(&compiled);
+		options.optimize = false;
+		status = xsdk_xsc_compile(code, size_bytes / sizeof(uint32_t), &options, &compiled);
+		if (status == XSDK_XSC_OK)
+			xsdk_log_write("vulkan4xenon: SPIR-V %08X%08X fits the registers only unoptimised",
+				(unsigned)(hash >> 32), (unsigned)hash);
+	}
 	const uint64_t us = now_us() - start;
 	const unsigned high = (unsigned)(hash >> 32);
 	const unsigned low = (unsigned)hash;
